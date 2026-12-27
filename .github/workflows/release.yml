@@ -421,14 +421,40 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          NODEJS_DIR="app/desktop/src-tauri/target/release/nodejs"
-          for tool in node.exe rg.exe fd.exe; do
-            BIN="$NODEJS_DIR/$tool"
-            if [ ! -f "$BIN" ] || [ ! -s "$BIN" ]; then
-              echo "::error::bundled Pi tool missing in Windows build output: $BIN"
-              ls -la "$NODEJS_DIR" || true
+          NSIS_DIR="app/desktop/src-tauri/target/release/bundle/nsis"
+          if [ ! -d "$NSIS_DIR" ]; then
+            echo "::error::NSIS bundle directory not found: $NSIS_DIR"
+            exit 1
+          fi
+          SETUP_EXE="$(find "$NSIS_DIR" -maxdepth 1 -name '*-setup.exe' -print -quit)"
+          if [ -z "$SETUP_EXE" ] || [ ! -f "$SETUP_EXE" ]; then
+            echo "::error::no *-setup.exe installer found in $NSIS_DIR"
+            ls -la "$NSIS_DIR" || true
+            exit 1
+          fi
+          SEVENZ=""
+          if command -v 7z >/dev/null 2>&1; then
+            SEVENZ="$(command -v 7z)"
+          elif [ -x "/c/Program Files/7-Zip/7z.exe" ]; then
+            SEVENZ="/c/Program Files/7-Zip/7z.exe"
+          else
+            echo "::error::7z not found on PATH or at /c/Program Files/7-Zip/7z.exe"
+            exit 1
+          fi
+          echo "Inspecting NSIS installer: $SETUP_EXE (using $SEVENZ)"
+          LIST="$("$SEVENZ" l -ba "$SETUP_EXE" | tr '\\' '/' | tr -d '\r')"
+          for rel in nodejs/node.exe nodejs/rg.exe nodejs/fd.exe backend/openyak-backend.exe; do
+            rel_re="$(printf '%s' "$rel" | sed 's/\./\\./g')"
+            MATCH="$(printf '%s\n' "$LIST" | grep -E "(^|[[:space:]/])${rel_re}[[:space:]]*$" || true)"
+            if [ -z "$MATCH" ]; then
+              echo "::error::bundled file missing inside NSIS installer ($SETUP_EXE): $rel"
+              echo "=== nodejs entries in NSIS installer ==="
+              printf '%s\n' "$LIST" | grep -i 'nodejs' | head -40 || true
+              echo "=== backend entries in NSIS installer ==="
+              printf '%s\n' "$LIST" | grep -i 'backend' | head -20 || true
               exit 1
             fi
+            printf 'Verified in NSIS installer: %s\n' "$MATCH"
           done
 
       - uses: actions/upload-artifact@v4
