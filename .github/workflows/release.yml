@@ -110,7 +110,7 @@ jobs:
         with: { python-version: "3.12" }
       - uses: actions/setup-node@v4
         with:
-          node-version: "20"
+          node-version: "22"
           cache: npm
           cache-dependency-path: app/frontend/package-lock.json
       - uses: dtolnay/rust-toolchain@stable
@@ -169,7 +169,17 @@ jobs:
           esac
 
       - name: Download Node.js runtime
-        run: cd app/backend && python3 scripts/download_node.py --platform ${{ matrix.node_platform }}
+        shell: bash
+        run: |
+          cd app/backend
+          source venv/bin/activate
+          python scripts/download_node.py --platform ${{ matrix.node_platform }}
+
+      - name: Verify backend bundle
+        shell: bash
+        env:
+          ASIDE_DISTRIBUTION: ${{ matrix.distribution }}
+        run: node scripts/verify-bundle.mjs app/backend/dist/openyak-backend app/backend/resources/nodejs
 
       # LGPL-only ffmpeg (see docs/adr/0012 of the source repo). macOS has no
       # trustworthy LGPL prebuilt, so it is built from the pinned, GPG-signed
@@ -251,6 +261,25 @@ jobs:
             --resource-dir "$FFMPEG_DIR" \
             --expect-arch ${{ matrix.arch }}
 
+      - name: Verify bundled Pi tools inside the app
+        shell: bash
+        run: |
+          set -euo pipefail
+          APP="$(find "app/desktop/src-tauri/target/${{ matrix.target }}/release/bundle/macos" \
+            -maxdepth 1 -name '*.app' -print -quit)"
+          if [ -z "$APP" ]; then
+            echo "::error::no .app bundle found after tauri build"; exit 1
+          fi
+          NODEJS_DIR="$APP/Contents/Resources/nodejs"
+          for tool in node rg fd; do
+            BIN="$NODEJS_DIR/bin/$tool"
+            if [ ! -f "$BIN" ] || [ ! -s "$BIN" ] || [ ! -x "$BIN" ]; then
+              echo "::error::bundled Pi tool missing or not executable: $BIN"
+              ls -la "$NODEJS_DIR" "$NODEJS_DIR/bin" || true
+              exit 1
+            fi
+          done
+
       - name: Rename updater artifacts with version and arch
         shell: bash
         run: |
@@ -302,7 +331,7 @@ jobs:
         with: { python-version: "3.12" }
       - uses: actions/setup-node@v4
         with:
-          node-version: "20"
+          node-version: "22"
           cache: npm
           cache-dependency-path: app/frontend/package-lock.json
       - uses: dtolnay/rust-toolchain@stable
@@ -337,6 +366,12 @@ jobs:
           pyinstaller openyak.spec --noconfirm
       - name: Download Node.js runtime
         run: cd app/backend && python scripts/download_node.py
+
+      - name: Verify backend bundle
+        shell: bash
+        env:
+          ASIDE_DISTRIBUTION: ${{ matrix.distribution }}
+        run: node scripts/verify-bundle.mjs app/backend/dist/openyak-backend app/backend/resources/nodejs
 
       # LGPL-only ffmpeg, built from the pinned signed source tarball (see
       # docs/adr/0012 in the source repo). Windows needs the MSYS2 MINGW64
@@ -379,6 +414,20 @@ jobs:
             --config src-tauri/tauri.dist.json \
             --config src-tauri/build.windows.json
 
+      - name: Verify bundled Pi tools
+        shell: bash
+        run: |
+          set -euo pipefail
+          NODEJS_DIR="app/desktop/src-tauri/target/release/nodejs"
+          for tool in node.exe rg.exe fd.exe; do
+            BIN="$NODEJS_DIR/$tool"
+            if [ ! -f "$BIN" ] || [ ! -s "$BIN" ]; then
+              echo "::error::bundled Pi tool missing in Windows build output: $BIN"
+              ls -la "$NODEJS_DIR" || true
+              exit 1
+            fi
+          done
+
       - uses: actions/upload-artifact@v4
         with:
           name: windows-${{ matrix.distribution }}
@@ -413,7 +462,7 @@ jobs:
         with: { python-version: "3.12" }
       - uses: actions/setup-node@v4
         with:
-          node-version: "20"
+          node-version: "22"
           cache: npm
           cache-dependency-path: app/frontend/package-lock.json
       - uses: dtolnay/rust-toolchain@stable
@@ -451,6 +500,12 @@ jobs:
           source venv/bin/activate
           python scripts/download_node.py
 
+      - name: Verify backend bundle
+        shell: bash
+        env:
+          ASIDE_DISTRIBUTION: ${{ matrix.distribution }}
+        run: node scripts/verify-bundle.mjs app/backend/dist/openyak-backend app/backend/resources/nodejs
+
       - name: Obtain LGPL ffmpeg (built from the pinned source tarball)
         run: |
           set -euo pipefail
@@ -476,6 +531,23 @@ jobs:
             --config src-tauri/tauri.dist.json \
             --config src-tauri/build.linux-x64.json \
             --bundles deb,rpm
+
+      - name: Verify bundled Pi tools inside the deb bundle
+        shell: bash
+        run: |
+          set -euo pipefail
+          DEB="$(find "app/desktop/src-tauri/target/release/bundle/deb" -maxdepth 1 -name '*.deb' -print -quit)"
+          if [ -z "$DEB" ]; then
+            echo "::error::no .deb bundle found after tauri build"; exit 1
+          fi
+          LIST="$(dpkg-deb -c "$DEB")"
+          for tool in node rg fd; do
+            if ! printf '%s\n' "$LIST" | grep -Eq "/nodejs/bin/${tool}$"; then
+              echo "::error::bundled Pi tool missing in deb package: nodejs/bin/$tool"
+              printf '%s\n' "$LIST" | grep -E '/nodejs/' | head -40 || true
+              exit 1
+            fi
+          done
 
       - uses: actions/upload-artifact@v4
         with:
