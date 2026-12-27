@@ -210,7 +210,7 @@ jobs:
           cd app/backend
           python3 scripts/verify_ffmpeg_resource.py --expect-arch ${{ matrix.arch }}
 
-      - name: Build Tauri (dmg + signed updater bundle)
+      - name: Build Tauri (app + signed updater bundle)
         env:
           APPLE_SIGNING_IDENTITY: "-"
           TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
@@ -220,7 +220,32 @@ jobs:
           npx @tauri-apps/cli build \
             --target ${{ matrix.target }} \
             --config src-tauri/tauri.dist.json \
-            --config src-tauri/build.macos-${{ matrix.arch }}.json
+            --config src-tauri/build.macos-${{ matrix.arch }}.json \
+            --bundles app
+
+      - name: Create macOS DMG (direct UDZO, avoiding bundle_dmg.sh mount/detach timeouts)
+        shell: bash
+        run: |
+          set -euo pipefail
+          BUNDLE_MACOS="app/desktop/src-tauri/target/${{ matrix.target }}/release/bundle/macos"
+          APP="$(find "$BUNDLE_MACOS" -maxdepth 1 -name '*.app' -print -quit)"
+          if [ -z "$APP" ]; then
+            echo "::error::no .app bundle found in $BUNDLE_MACOS"
+            exit 1
+          fi
+          APP_NAME="$(basename "$APP" .app)"
+          VER="${{ needs.matrix.outputs.tag }}"
+          VER="${VER#v}"
+          STAGING="$(mktemp -d)"
+          trap 'rm -rf "$STAGING"' EXIT
+          cp -a "$APP" "$STAGING/"
+          ln -s /Applications "$STAGING/Applications"
+          DMG_DIR="app/desktop/src-tauri/target/${{ matrix.target }}/release/bundle/dmg"
+          mkdir -p "$DMG_DIR"
+          DMG_PATH="$DMG_DIR/${APP_NAME}_${VER}_${{ matrix.arch }}.dmg"
+          hdiutil create -volname "$APP_NAME" -srcfolder "$STAGING" -ov -format UDZO "$DMG_PATH"
+          hdiutil verify "$DMG_PATH"
+          ls -lh "$DMG_PATH"
 
       - name: Verify bundled backend architecture
         shell: bash
