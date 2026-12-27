@@ -137,6 +137,8 @@ jobs:
 
       - name: Build backend (PyInstaller)
         env:
+          ASIDE_DISTRIBUTION: ${{ matrix.distribution }}
+          MACOSX_DEPLOYMENT_TARGET: "11.0"
           OPENYAK_WEB_SEARCH_MCP_URL: ${{ secrets.WEB_SEARCH_MCP_URL }}
           OPENYAK_WEB_SEARCH_MCP_TOKEN: ${{ secrets.WEB_SEARCH_MCP_TOKEN }}
         run: |
@@ -357,6 +359,7 @@ jobs:
 
       - name: Build backend (PyInstaller)
         env:
+          ASIDE_DISTRIBUTION: ${{ matrix.distribution }}
           OPENYAK_WEB_SEARCH_MCP_URL: ${{ secrets.WEB_SEARCH_MCP_URL }}
           OPENYAK_WEB_SEARCH_MCP_TOKEN: ${{ secrets.WEB_SEARCH_MCP_TOKEN }}
         shell: bash
@@ -486,6 +489,7 @@ jobs:
 
       - name: Build backend (PyInstaller)
         env:
+          ASIDE_DISTRIBUTION: ${{ matrix.distribution }}
           OPENYAK_WEB_SEARCH_MCP_URL: ${{ secrets.WEB_SEARCH_MCP_URL }}
           OPENYAK_WEB_SEARCH_MCP_TOKEN: ${{ secrets.WEB_SEARCH_MCP_TOKEN }}
         run: |
