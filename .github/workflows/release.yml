@@ -131,9 +131,41 @@ jobs:
       - name: Install frontend deps
         run: cd app/frontend && npm ci --legacy-peer-deps
       - name: Build frontend
-        run: cd app/frontend && npx next build
+        run: cd app/frontend && npm run build
         env:
           NEXT_PUBLIC_ASIDE_DISTRIBUTION: ${{ matrix.distribution }}
+
+      - name: Verify frontend PDF assets
+        shell: bash
+        run: |
+          set -euo pipefail
+          WORKER="app/frontend/out/pdf.worker.min.mjs"
+          CMAP_DIR="app/frontend/out/cmaps"
+          REQUIRED_CMAP="$CMAP_DIR/UniGB-UTF16-H.bcmap"
+          REQUIRED_FONT="app/frontend/out/standard_fonts/LiberationSans-Regular.ttf"
+          if [ ! -f "$WORKER" ]; then
+            echo "::error::PDF.js worker missing: $WORKER"
+            exit 1
+          fi
+          WORKER_BYTES="$(wc -c < "$WORKER" | tr -d '[:space:]')"
+          if [ "$WORKER_BYTES" -le 100000 ]; then
+            echo "::error::PDF.js worker unexpectedly small ($WORKER_BYTES bytes): $WORKER"
+            exit 1
+          fi
+          if [ ! -f "$REQUIRED_CMAP" ]; then
+            echo "::error::PDF.js CMap missing: $REQUIRED_CMAP"
+            exit 1
+          fi
+          CMAP_COUNT="$(find "$CMAP_DIR" -maxdepth 1 -type f -name '*.bcmap' | wc -l | tr -d '[:space:]')"
+          if [ "$CMAP_COUNT" -le 100 ]; then
+            echo "::error::Expected > 100 .bcmap files in $CMAP_DIR, found $CMAP_COUNT"
+            exit 1
+          fi
+          if [ ! -f "$REQUIRED_FONT" ]; then
+            echo "::error::PDF.js standard font missing: $REQUIRED_FONT"
+            exit 1
+          fi
+          echo "Verified PDF.js assets: worker=${WORKER_BYTES}B, cmaps=${CMAP_COUNT}, font=${REQUIRED_FONT}"
 
       - name: Build backend (PyInstaller)
         env:
@@ -378,9 +410,41 @@ jobs:
       - name: Install frontend deps
         run: cd app/frontend && npm ci --legacy-peer-deps
       - name: Build frontend
-        run: cd app/frontend && npx next build
+        run: cd app/frontend && npm run build
         env:
           NEXT_PUBLIC_ASIDE_DISTRIBUTION: ${{ matrix.distribution }}
+
+      - name: Verify frontend PDF assets
+        shell: bash
+        run: |
+          set -euo pipefail
+          WORKER="app/frontend/out/pdf.worker.min.mjs"
+          CMAP_DIR="app/frontend/out/cmaps"
+          REQUIRED_CMAP="$CMAP_DIR/UniGB-UTF16-H.bcmap"
+          REQUIRED_FONT="app/frontend/out/standard_fonts/LiberationSans-Regular.ttf"
+          if [ ! -f "$WORKER" ]; then
+            echo "::error::PDF.js worker missing: $WORKER"
+            exit 1
+          fi
+          WORKER_BYTES="$(wc -c < "$WORKER" | tr -d '[:space:]')"
+          if [ "$WORKER_BYTES" -le 100000 ]; then
+            echo "::error::PDF.js worker unexpectedly small ($WORKER_BYTES bytes): $WORKER"
+            exit 1
+          fi
+          if [ ! -f "$REQUIRED_CMAP" ]; then
+            echo "::error::PDF.js CMap missing: $REQUIRED_CMAP"
+            exit 1
+          fi
+          CMAP_COUNT="$(find "$CMAP_DIR" -maxdepth 1 -type f -name '*.bcmap' | wc -l | tr -d '[:space:]')"
+          if [ "$CMAP_COUNT" -le 100 ]; then
+            echo "::error::Expected > 100 .bcmap files in $CMAP_DIR, found $CMAP_COUNT"
+            exit 1
+          fi
+          if [ ! -f "$REQUIRED_FONT" ]; then
+            echo "::error::PDF.js standard font missing: $REQUIRED_FONT"
+            exit 1
+          fi
+          echo "Verified PDF.js assets: worker=${WORKER_BYTES}B, cmaps=${CMAP_COUNT}, font=${REQUIRED_FONT}"
 
       - name: Build backend (PyInstaller)
         env:
@@ -534,9 +598,41 @@ jobs:
       - name: Install frontend deps
         run: cd app/frontend && npm ci --legacy-peer-deps
       - name: Build frontend
-        run: cd app/frontend && npx next build
+        run: cd app/frontend && npm run build
         env:
           NEXT_PUBLIC_ASIDE_DISTRIBUTION: ${{ matrix.distribution }}
+
+      - name: Verify frontend PDF assets
+        shell: bash
+        run: |
+          set -euo pipefail
+          WORKER="app/frontend/out/pdf.worker.min.mjs"
+          CMAP_DIR="app/frontend/out/cmaps"
+          REQUIRED_CMAP="$CMAP_DIR/UniGB-UTF16-H.bcmap"
+          REQUIRED_FONT="app/frontend/out/standard_fonts/LiberationSans-Regular.ttf"
+          if [ ! -f "$WORKER" ]; then
+            echo "::error::PDF.js worker missing: $WORKER"
+            exit 1
+          fi
+          WORKER_BYTES="$(wc -c < "$WORKER" | tr -d '[:space:]')"
+          if [ "$WORKER_BYTES" -le 100000 ]; then
+            echo "::error::PDF.js worker unexpectedly small ($WORKER_BYTES bytes): $WORKER"
+            exit 1
+          fi
+          if [ ! -f "$REQUIRED_CMAP" ]; then
+            echo "::error::PDF.js CMap missing: $REQUIRED_CMAP"
+            exit 1
+          fi
+          CMAP_COUNT="$(find "$CMAP_DIR" -maxdepth 1 -type f -name '*.bcmap' | wc -l | tr -d '[:space:]')"
+          if [ "$CMAP_COUNT" -le 100 ]; then
+            echo "::error::Expected > 100 .bcmap files in $CMAP_DIR, found $CMAP_COUNT"
+            exit 1
+          fi
+          if [ ! -f "$REQUIRED_FONT" ]; then
+            echo "::error::PDF.js standard font missing: $REQUIRED_FONT"
+            exit 1
+          fi
+          echo "Verified PDF.js assets: worker=${WORKER_BYTES}B, cmaps=${CMAP_COUNT}, font=${REQUIRED_FONT}"
 
       - name: Build backend (PyInstaller)
         env:
